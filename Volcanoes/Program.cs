@@ -78,7 +78,7 @@ namespace Volcano
         private static void BuildBook()
         {
             const string bookLocation = "linux-book.dat";
-            const int simulations = 10000;
+            const int simulations = 20000;
 
             AlphaZeroLog.WriteLine = Console.WriteLine;
             StaticWinSearch.Enabled = true;
