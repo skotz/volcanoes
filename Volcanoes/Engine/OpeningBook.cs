@@ -549,26 +549,11 @@ namespace Volcano.Engine
             }
         }
 
-        private string GenerateBookForPosition(int depth, int iterations, string transcript, bool singleOnly, int gap)
+        private void GenerateBookForPosition(int depth, int iterations, string transcript, bool singleOnly, int gap)
         {
-            var bestTranscript = "";
-
+            var (_, t) = GetCanonicalTranscript(transcript);
             var game = new VolcanoGame();
-            game.LoadTranscript(transcript);
-
-            var canonical = new Canonical();
-            canonical.SetIndex(game);
-
-            game.CurrentState = canonical.Canonicalize(game.CurrentState);
-
-            var t = "";
-            if (game.MoveHistory.Count > 0)
-            {
-                t = game.MoveHistory
-                    .Select(canonical.BoardToCanonical)
-                    .Select(x => Constants.TileNames[x])
-                    .Aggregate((c, n) => c + " " + n);
-            }
+            game.LoadTranscript(t);
 
             if (!_book.ContainsKey(t) && !_pending.ContainsKey(t) && game.CurrentState.GetMoves().Count > 0)
             {
@@ -589,12 +574,12 @@ namespace Volcano.Engine
                 //var engine = new AlphaZeroEngine(VolcanoZeroVersion.V3); // new MonteCarloTreeSearchEngine(MCTSVersion.V2) { _allowForcedWins = false, _solver = true, _moveFilter = new NearbyMoveFilter(), _rolloutStrategy = new NearbyRolloutStrategy() }; // new AlphaZeroEngine(VolcanoZeroVersion.V2);
                 // var engine = new AlphaZeroGraphEngine(VolcanoGraphZeroVersion.V1);
                 var engine = new AlphaZeroGraphEngine(VolcanoGraphZeroVersion.V2);
+                //var engine = new RandomEngine();
                 //engine.simplifyFirstMove = true;
                 engine.ForcedSimulations = iterations;
                 //engine.forcedGap = gap;
 
                 var best = engine.GetBestMove(game.CurrentState, iterations, new EngineCancellationToken(() => false));
-
                 var b = best.BestMove;
 
                 lock (_book)
@@ -603,15 +588,19 @@ namespace Volcano.Engine
                 }
 
                 game.MakeMove(b);
-                bestTranscript = game.GetTranscriptLine().Replace("+", "");
 
                 UpdateBook(depth, iterations, gap);
 
                 if (!singleOnly && game.CurrentState.GetMoves().Count > 0)
                 {
-                    best = engine.GetBestMove(game.CurrentState, iterations, new EngineCancellationToken(() => false));
+                    // only the game state is canonicalized, not the move history
+                    var newTranscript = t + " " + Constants.TileNames[b];
 
-                    t = game.GetTranscriptLine().Replace("+", "");
+                    (_, t) = GetCanonicalTranscript(newTranscript);
+                    game = new VolcanoGame();
+                    game.LoadTranscript(t);
+
+                    best = engine.GetBestMove(game.CurrentState, iterations, new EngineCancellationToken(() => false));
                     b = best.BestMove;
 
                     lock (_book)
@@ -622,8 +611,6 @@ namespace Volcano.Engine
                     UpdateBook(depth, iterations, gap);
                 }
             }
-
-            return bestTranscript;
         }
 
         private void UpdateBook(int depth, int iterations, int gap)
