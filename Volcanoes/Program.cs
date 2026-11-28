@@ -5,6 +5,9 @@ using System.Linq;
 
 #if WINDOWS
 using System.Windows.Forms;
+using Volcano.Search;
+using Volcano.Engine;
+using Volcano.Neural;
 #else
 
 using Volcano.Engine;
@@ -24,9 +27,28 @@ namespace Volcano
         [STAThread]
         private static void Main(string[] args)
         {
+            if (args.Any(a => string.Equals(a, "book", StringComparison.OrdinalIgnoreCase)))
+            {
+                RunBook();
+                return;
+            }
+
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new GameForm(args));
+        }
+
+        private static void RunBook()
+        {
+            var book = new OpeningBook("new-book.dat");
+            book.OnStatusUpdate += (completed, total, message) =>
+            {
+                Console.WriteLine("[" + DateTime.Now.ToString("M/d/yy HH:mm:ss") + "] " + (string.IsNullOrEmpty(message) ? completed + " / " + total : message));
+            };
+
+            book.Extend(50, 10000, 10000, false, true, "skotz");
+
+            Console.WriteLine("done");
         }
 #else
 
