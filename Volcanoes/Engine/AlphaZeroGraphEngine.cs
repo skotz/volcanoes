@@ -247,5 +247,10 @@ namespace Volcano.Engine
         {
             return _alphaZero.Evaluate(state);
         }
+
+        internal AlphaZeroRawEval[] EvaluateRaw(IReadOnlyList<Board> neutralStates)
+        {
+            return _alphaZero.EvaluateRaw(neutralStates);
+        }
     }
 }

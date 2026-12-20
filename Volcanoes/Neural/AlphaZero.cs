@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using TorchSharp;
 using TorchSharp.Modules;
 using Volcano.Engine;
@@ -62,6 +64,35 @@ namespace Volcano.Neural
         {
             var neutral = game.ChangePerspective(state, Player.One);
             return nnmcts.EvaluateState(neutral);
+        }
+
+        /// <summary>
+        /// Raw, unmasked policy logits and value from one batched forward pass. Each board is converted to player one's perspective first.
+        /// </summary>
+        internal AlphaZeroRawEval[] EvaluateRaw(IReadOnlyList<Board> states)
+        {
+            var neutralStates = states.Select(state => game.ChangePerspective(state, Player.One)).ToList();
+            using var scope = torch.NewDisposeScope();
+            using (torch.no_grad())
+            {
+                var output = model.forward(encoder.Encode(neutralStates, device));
+                float[] logits = output.Item1.cpu().data<float>().ToArray();
+                float[] values = output.Item2.cpu().data<float>().ToArray();
+
+                if (logits.Length != neutralStates.Count * GameRule.Cells || values.Length != neutralStates.Count)
+                    throw new InvalidOperationException("The network returned an unexpected output shape.");
+
+                var results = new AlphaZeroRawEval[neutralStates.Count];
+                for (int i = 0; i < results.Length; i++)
+                {
+                    results[i] = new AlphaZeroRawEval
+                    {
+                        Logits = logits.AsSpan(i * GameRule.Cells, GameRule.Cells).ToArray(),
+                        Value = values[i],
+                    };
+                }
+                return results;
+            }
         }
     }
 }
