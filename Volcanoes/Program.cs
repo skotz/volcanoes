@@ -40,7 +40,9 @@ namespace Volcano
 
         private static void RunBook()
         {
+            Console.Beep(800, 100);
             var book = new OpeningBook("new-book.dat");
+            book._secondaryBook = new OpeningBook("Books\\openings-v4-gcnii-20k.dat");
             book.OnStatusUpdate += (completed, total, message) =>
             {
                 Console.WriteLine("[" + DateTime.Now.ToString("M/d/yy HH:mm:ss") + "] " + (string.IsNullOrEmpty(message) ? completed + " / " + total : message));
@@ -48,6 +50,7 @@ namespace Volcano
 
             book.Extend(50, 10000, 10000, false, true, "skotz");
 
+            Console.Beep(1600, 100);
             Console.WriteLine("done");
         }
 #else

@@ -43,6 +43,8 @@ namespace Volcano.Engine
         private int _done;
         private int _total;
 
+        public OpeningBook _secondaryBook;
+
         public OpeningBook(string file)
         {
             _file = file;
@@ -243,12 +245,12 @@ namespace Volcano.Engine
                                 }
                                 else
                                 {
-                                    // process losses
-                                    if (cols[0] == bot && cols[2] == "Two")
+                                    // process losses and draws
+                                    if (cols[0] == bot && cols[2] != "One")
                                     {
                                         transcripts.Add((Player.One, cols[7]));
                                     }
-                                    else if (cols[1] == bot && cols[2] == "One")
+                                    else if (cols[1] == bot && cols[2] != "Two")
                                     {
                                         transcripts.Add((Player.Two, cols[7]));
                                     }
@@ -299,11 +301,10 @@ namespace Volcano.Engine
 
                     // find the first non-book move
                     var player = loss.Item1;
-                    var moves = canonicalTranscript.Split(" ");
+                    var moves = canonicalTranscript.Split(" ").Where(x => x != "G").ToArray();
                     for (var i = 1; i <= Math.Min(depth, moves.Length); i++)
                     {
-                        var extra = i < moves.Length && moves[i] == "G" ? 1 : 0;
-                        var partial = string.Join(" ", moves.Take(i + extra));
+                        var partial = string.Join(" ", moves.Take(i));
                         if (GetPlayerToMove(partial) == player)
                         {
                             var next = GetMoveInternal(partial);
@@ -327,11 +328,7 @@ namespace Volcano.Engine
                             {
                                 // it's my move and i have a book entry, but it differs from the line played in this transcript
                                 // since we'll never actually hit the position we can skip it and not generate moves
-                                var actual = string.Join(" ", moves.Take(i + extra + 1));
-                                if (actual == "G" && i + extra + 2 < moves.Length)
-                                {
-                                    actual = string.Join(" ", moves.Take(i + extra + 2));
-                                }
+                                var actual = string.Join(" ", moves.Take(i + 1));
                                 var proposed = partial + " " + Constants.TileNames[next.move];
 
                                 if (!CanonicallyIdentical(actual, proposed))
@@ -558,6 +555,22 @@ namespace Volcano.Engine
             if (!_book.ContainsKey(t) && !_pending.ContainsKey(t) && game.CurrentState.GetMoves().Count > 0)
             {
                 _pending.TryAdd(t, true);
+
+                // copy from another book
+                if (_secondaryBook != null && !string.IsNullOrEmpty(t))
+                {
+                    var s = _secondaryBook.GetMove(t);
+                    if (s >= 0)
+                    {
+                        lock (_book)
+                        {
+                            _book[t] = s;
+                        }
+                        OnStatusUpdate?.Invoke(_book.Count, _book.Count, $"copied transcript from secondary book: {t}");
+                        UpdateBook(depth, iterations, gap);
+                        return;
+                    }
+                }
 
                 //if (t == "")
                 //{
@@ -812,17 +825,16 @@ namespace Volcano.Engine
 
         private Player GetPlayerToMove(string transcript)
         {
+            // assumes that growth moves are excluded
             var turn = transcript.Split(" ").Length;
-            switch (turn % 6)
+            switch (turn % 4)
             {
                 case 0:
-                case 4:
-                case 5:
+                case 3:
                     return Player.One;
 
                 case 1:
                 case 2:
-                case 3:
                     return Player.Two;
 
                 default:
