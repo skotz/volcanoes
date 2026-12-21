@@ -213,7 +213,7 @@ namespace Volcano
             //new Canonical(new Board().Tiles).Generate(graphics);
             //SymmetryGenerator.Generate();
             //CanonicalCounter.Run();
-            BufferExporter.Export();
+            //BufferExporter.Export();
         }
 
         private void Game_OnMoveMade(bool growthHappened)
